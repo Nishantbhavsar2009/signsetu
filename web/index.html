@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>SignSetu: learn ISL fingerspelling with your webcam</title>
+    <meta name="description" content="Practise Indian Sign Language (ISL) fingerspelling with live, on-device feedback. Spell your name, play a practice game, and teach it your own hands. Nothing is uploaded." />
+    <meta name="theme-color" content="#0f1720" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta property="og:title" content="SignSetu: ISL fingerspelling tutor" />
+    <meta property="og:description" content="Sign letters to your webcam and watch your name spell itself. Indian Sign Language, on-device, private." />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <a class="brand" href="#/" aria-label="SignSetu home">
+        <img src="/icon.svg" alt="" width="32" height="32" />
+        <span>Sign<b>Setu</b></span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="#/">Spell</a></li>
+          <li><a href="#/practice">Practice game</a></li>
+          <li><a href="#/teach">Teach it your hands</a></li>
+          <li><a href="#/family">Family card</a></li>
+          <li><a href="#/accuracy">How accurate is this?</a></li>
+          <li><a href="#/about">About</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main id="main" tabindex="-1">
+      <section id="stage" class="stage" aria-label="Camera" hidden>
+        <div class="video-wrap">
+          <video id="video" playsinline muted autoplay aria-hidden="true"></video>
+          <canvas id="overlay" aria-hidden="true"></canvas>
+          <div class="stage-msg" id="stage-msg">
+            <p class="stage-title">Your camera stays on this device.</p>
+            <p>Hand landmarks are found in your browser. No video or image is uploaded or stored.</p>
+            <div class="row">
+              <button id="btn-camera" class="btn primary" type="button">Start camera</button>
+              <button id="btn-demo" class="btn" type="button">No camera? Watch a demo</button>
+            </div>
+            <div class="progress" id="load-progress" hidden>
+              <div class="bar"><span></span></div>
+              <p class="small" id="load-text">Loading hand tracker (about 15 MB, cached after the first visit)…</p>
+            </div>
+          </div>
+          <p class="badge" id="source-badge" hidden></p>
+        </div>
+        <div class="stage-bar">
+          <span id="hand-status" class="pill" role="status" aria-live="polite">Camera off</span>
+          <span id="fps" class="small muted" aria-hidden="true"></span>
+          <button id="btn-stop" class="btn small-btn" type="button" hidden>Stop camera</button>
+        </div>
+      </section>
+      <div id="view" class="view"></div>
+    </main>
+    <footer class="foot">
+      <p>SignSetu runs entirely in your browser. Code MIT · model weights CC BY-SA 4.0 · <a href="#/about">credits &amp; licences</a></p>
+    </footer>
+    <div id="sr-announce" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
