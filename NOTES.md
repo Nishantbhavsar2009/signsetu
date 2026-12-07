@@ -60,3 +60,14 @@ The playbook rule was full A–Z if cross-source ≥ 50%, otherwise a Plan B sub
 ~/hh-venvs/signsetu/bin/python ml/train.py --csv ~/hh-data/eraakash/"Indian Sign Language Gesture Landmarks.csv"
 cd web && npm ci && npm test && npm run build && npx playwright test
 ```
+
+## Publish steps (NOT run: they need the owner's own go-ahead)
+Pre-checks done locally: no secrets in tracked files; largest tracked file is `hand_landmarker.task` (7.6 MB);
+`ml/cache/*.npz` (landmarks from the photo datasets, incl. the CC BY-NC-SA test set) and the MediaPipe WASM are git-ignored.
+```
+cd hackathons/frontier26/signsetu
+gh repo create Nishantbhavsar2009/signsetu --public --source . --push --description "Learn Indian Sign Language fingerspelling with your webcam (on-device)"
+vercel --prod --yes --name signsetu        # repo-root vercel.json builds web/ -> web/dist; no COOP/COEP
+cd web && BASE_URL=https://<deployment-url> npx playwright test   # smoke test the live site
+```
+Then replace `_LIVE_URL_` / `_REPO_URL_` in README.md and ../SUBMISSION_PACKAGE.md.
