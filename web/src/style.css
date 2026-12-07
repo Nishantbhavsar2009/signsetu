@@ -117,7 +117,7 @@ th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: lef
 .cm { border-collapse: separate; border-spacing: 1px; font-size: .72rem; width: auto; }
 .cm th, .cm td { padding: 0; width: 22px; height: 22px; text-align: center; border: 0; }
 .cm td { color: #fff; }
-.headline { font-size: clamp(2.6rem, 8vw, 4rem); font-weight: 800; color: var(--accent); line-height: 1; }
+.headline { font-size: clamp(2.6rem, 8vw, 4rem); font-weight: 800; color: var(--accent); line-height: 1; margin: 4px 0 8px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .stat { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
 .stat b { display: block; font-size: 1.6rem; }

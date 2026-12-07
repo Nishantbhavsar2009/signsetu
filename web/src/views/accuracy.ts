@@ -53,11 +53,11 @@ export const accuracyView: View = {
 
       <section class="card" aria-labelledby="how-h">
         <h2 id="how-h">How we measured it</h2>
-        <div class="table-scroll"><table>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Evaluation results (scrollable)"><table>
           <thead><tr><th scope="col">Test</th><th scope="col">Top-1 (macro)</th><th scope="col">What it tells you</th></tr></thead>
           <tbody>
             <tr><td>Random rows of the training dataset</td><td>${pct(m.random_split_acc)}</td><td><b>Not meaningful.</b> Neighbouring video frames are near-copies, so the test leaks into training.</td></tr>
-            <tr><td>Blocked time split, same dataset (${m.folds} folds, ${m.gap_frames}-frame gaps)</td><td>${pct(m.blocked.mlp_macro_acc_mean)}</td><td>Same people and camera as training. An upper bound.</td></tr>
+            <tr><td>Blocked time split, same dataset (${m.folds} folds, ${m.gap_frames}-frame gaps)</td><td>${pct(m.blocked.mlp_macro_acc_mean)}</td><td>Same signers and recording setup as training. An upper bound.</td></tr>
             <tr><td>Development signer (priyavshah photos), model trained on eraakash only</td><td>${pct(A.dev_priyavshah.macro_acc)}</td><td>A different signer, but we used it to choose settings, so it's optimistic.</td></tr>
             <tr><td>Test signer (atharvadumbre photos), eraakash-only model</td><td>${pct(A.test.macro_acc)}</td><td>Never used for training or tuning.</td></tr>
             <tr><td><b>Test signer, shipped model</b> (eraakash + development signer)</td><td><b>${pct(T.macro_acc)}</b></td><td><b>Headline.</b> Never used for training or tuning.</td></tr>
@@ -68,7 +68,7 @@ export const accuracyView: View = {
 
       <section class="card" aria-labelledby="pl-h">
         <h2 id="pl-h">Per letter (unseen test signer, shipped model)</h2>
-        <div class="table-scroll"><table>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Per-letter accuracy (scrollable)"><table>
           <thead><tr><th scope="col">Letter</th><th scope="col">Top-1 accuracy</th><th scope="col">Most often confused with</th></tr></thead>
           <tbody>${sorted.map((l) => {
             const i = LETTERS.indexOf(l);
@@ -83,7 +83,7 @@ export const accuracyView: View = {
       <section class="card" aria-labelledby="cm-h">
         <h2 id="cm-h">Confusion matrix</h2>
         <p class="small muted">Rows: the letter signed. Columns: what the model said. Green is correct, blue is a mix-up.</p>
-        <div class="table-scroll">${confusionTable(T.confusion)}</div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Confusion matrix (scrollable)">${confusionTable(T.confusion)}</div>
       </section>
 
       <section class="card" aria-labelledby="lim-h">

@@ -16,7 +16,7 @@ export const aboutView: View = {
         <ol>
           <li><b>Hand landmarks in your browser.</b> Google's MediaPipe Hand Landmarker (WebAssembly) finds 21 points on each hand, about 30 times a second on a laptop.</li>
           <li><b>Features.</b> Each hand is centred on the wrist and scaled by palm size. Hands are ordered left to right on screen, and the distances between the two hands' fingertips are added. That makes 154 numbers. Python computes the same features at training time, and a test checks that both versions agree.</li>
-          <li><b>Classifier.</b> A small neural network (about 30k weights, a 0.3 MB JSON file) turns those numbers into a probability for each letter. It runs in plain JavaScript.</li>
+          <li><b>Classifier.</b> A small neural network (about 30k weights, a 0.25 MB JSON file) turns those numbers into a probability for each letter. It runs in plain JavaScript.</li>
           <li><b>Smoothing.</b> A letter is added only after it has been the steady majority guess for about 0.65 seconds. To repeat a letter (like the N in ANNA), lower your hands first.</li>
           <li><b>Teach it your hands.</b> Your own samples feed a nearest-neighbour layer that re-weights the model's guesses toward how you sign.</li>
         </ol>
@@ -32,7 +32,7 @@ export const aboutView: View = {
           <li>Reference hand shapes are drawn from real landmark rows in the training data. No chart images are copied.</li>
         </ul>
         <h2>AI disclosure</h2>
-        <p>Built with Claude Code and Codex (AI coding assistants). The student builder directed, reviewed and tested the work. The letter classifier was trained by us on the datasets above. No generative AI runs inside the app.</p>
+        <p>Built with Claude Code and Codex (AI coding assistants). The student builder directed the project and reviewed the code; automated tests cover the pipeline. The letter classifier was trained by us on the datasets above. No generative AI runs inside the app.</p>
       </section>`;
     return {};
   },
