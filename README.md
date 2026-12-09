@@ -1,6 +1,6 @@
 # SignSetu: learn Indian Sign Language fingerspelling with your webcam
 
-**Live demo:** _LIVE_URL_ (to be added at deploy) · **Code:** _REPO_URL_ · Built for FRONTIER//26 (SHIP track)
+**Live demo:** https://signsetu-gamma.vercel.app (to be added at deploy) · **Code:** https://github.com/Nishantbhavsar2009/signsetu · Built for FRONTIER//26 (SHIP track)
 
 Sign letters to your webcam and watch your name spell itself, letter by letter. SignSetu recognises the
 **Indian Sign Language (ISL)** manual alphabet, which is largely two-handed and different from the ASL alphabet

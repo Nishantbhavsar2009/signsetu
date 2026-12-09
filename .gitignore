@@ -11,3 +11,4 @@ ml/cache/
 web/public/mediapipe/
 test-results/
 playwright-report/
+.vercel

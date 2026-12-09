@@ -94,4 +94,4 @@ gh repo create Nishantbhavsar2009/signsetu --public --source . --push --descript
 vercel --prod --yes --name signsetu        # repo-root vercel.json builds web/ -> web/dist; no COOP/COEP
 cd web && BASE_URL=https://<deployment-url> npx playwright test   # smoke test the live site
 ```
-Then replace `_LIVE_URL_` / `_REPO_URL_` in README.md and ../SUBMISSION_PACKAGE.md.
+Then replace `https://signsetu-gamma.vercel.app` / `https://github.com/Nishantbhavsar2009/signsetu` in README.md and ../SUBMISSION_PACKAGE.md.
