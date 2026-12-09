@@ -32,6 +32,16 @@ export function topK(p: ArrayLike<number>, k: number): Guess[] {
     .slice(0, k);
 }
 
+/** Keep only the given letters' probabilities and renormalise (the practice game's letter pool). */
+export function restrictTo(p: ArrayLike<number>, allowed: number[]): Float64Array {
+  const out = new Float64Array(p.length);
+  if (allowed.length === 0 || allowed.length === p.length) { out.set(Array.from(p)); return out; }
+  let sum = 0;
+  for (const i of allowed) sum += p[i];
+  for (const i of allowed) out[i] = sum > 0 ? p[i] / sum : 1 / allowed.length;
+  return out;
+}
+
 /** Minimum probability for the target letter to be accepted when it's the 2nd guess. */
 export const GUIDED_MIN_P = 0.2;
 

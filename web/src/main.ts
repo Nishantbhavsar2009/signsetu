@@ -73,20 +73,29 @@ function stopSource(): void {
   fpsEl.textContent = "";
 }
 
+let startGen = 0; // bumps whenever a pending camera start becomes obsolete
+
+function cancelPendingStart(): void {
+  startGen++;
+  btnCamera.disabled = btnDemo.disabled = false;
+  loadBox.hidden = true;
+}
+
 async function startCamera(): Promise<void> {
   stopSource();
+  const gen = ++startGen;
   btnCamera.disabled = btnDemo.disabled = true;
   loadBox.hidden = false;
-  loadText.textContent = "Loading the hand tracker (about 15 MB the first time, then cached)…";
-  try {
-    const [stream, lm] = await Promise.all([openCamera(video), loadLandmarker()]);
-    source = new CameraSource(video, stream, lm, onFrame);
-    stageMsg.hidden = true;
-    btnStop.hidden = false;
-    handStatus.textContent = "Looking for hands…";
-    announce("Camera on. Show your hands.");
-  } catch (e) {
-    video.srcObject && (video.srcObject as MediaStream).getTracks().forEach((t) => t.stop());
+  loadText.textContent = "Loading the hand tracker (about 23 MB the first time, then cached)…";
+  // allSettled: whichever finishes first, we always get hold of the stream so it can be stopped
+  const [cam, lmRes] = await Promise.allSettled([openCamera(video), loadLandmarker()]);
+  const stream = cam.status === "fulfilled" ? cam.value : null;
+  const release = () => { stream?.getTracks().forEach((t) => t.stop()); if (video.srcObject === stream) video.srcObject = null; };
+  if (gen !== startGen) { release(); return; } // user navigated away / started a demo meanwhile
+  btnCamera.disabled = btnDemo.disabled = false;
+  if (cam.status === "rejected" || lmRes.status === "rejected") {
+    release();
+    const e = cam.status === "rejected" ? cam.reason : (lmRes as PromiseRejectedResult).reason;
     const msg = e instanceof CameraError
       ? ({ denied: "Camera permission was blocked. Allow the camera in your browser's site settings, or watch the demo instead.",
            notfound: "No camera found. You can still watch the demo, read the accuracy page, or make a family card.",
@@ -97,13 +106,18 @@ async function startCamera(): Promise<void> {
     loadText.textContent = msg;
     announce(msg);
     return;
-  } finally {
-    btnCamera.disabled = btnDemo.disabled = false;
   }
+  source = new CameraSource(video, stream!, lmRes.value, onFrame);
   loadBox.hidden = true;
+  stageMsg.hidden = true;
+  btnStop.hidden = false;
+  btnStop.textContent = "Stop camera";
+  handStatus.textContent = "Looking for hands…";
+  announce("Camera on. Show your hands.");
 }
 
 function startDemo(word: string): void {
+  cancelPendingStart();
   stopSource();
   if (!ctx) return;
   stageMsg.hidden = true;
@@ -129,7 +143,7 @@ function route(): void {
   viewEl.innerHTML = "";
   stage.hidden = !view.camera;
   main.classList.toggle("with-stage", view.camera);
-  if (!view.camera && source) stopSource();
+  if (!view.camera) { cancelPendingStart(); stopSource(); }
   current = view.mount(viewEl, ctx);
   document.title = view === spellView ? "SignSetu: learn ISL fingerspelling with your webcam" : `${view.title} · SignSetu`;
   document.querySelectorAll("nav a").forEach((a) => {
@@ -157,6 +171,8 @@ async function boot(): Promise<void> {
   btnDemo.onclick = () => startDemo("NAMASTE");
   btnStop.onclick = () => { stopSource(); btnStop.textContent = "Stop camera"; };
   window.addEventListener("hashchange", () => { route(); main.focus({ preventScroll: true }); });
+  // Skip link: move focus to the content without touching the hash router.
+  q<HTMLAnchorElement>(document, ".skip").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
   route();
   // Test hook (only with ?test in the URL): feed fixture landmarks through the live pipeline.
   if (new URLSearchParams(location.search).has("test")) {

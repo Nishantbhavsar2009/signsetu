@@ -16,6 +16,9 @@ export interface SmootherOptions {
 
 export const DEFAULTS: SmootherOptions = { window: 8, minVotes: 6, minConf: 0.55, holdMs: 650, releaseMs: 350 };
 
+/** A pause in frames longer than this (camera stopped, tab hidden) starts afresh. */
+export const STALE_MS = 1000;
+
 export interface SmootherState {
   steady: number | null; // current steady letter (or null)
   steadyConf: number;
@@ -32,6 +35,7 @@ export class Smoother {
   private lastCommitted: number | null = null;
   private runCommitted = false;
   private runBlocked = false;
+  private lastT: number | null = null;
 
   constructor(private readonly o: SmootherOptions = DEFAULTS) {}
 
@@ -42,6 +46,7 @@ export class Smoother {
     this.lastCommitted = null;
     this.runCommitted = false;
     this.runBlocked = false;
+    this.lastT = null;
   }
 
   /** Forget the last committed letter (e.g. after the user deletes it). */
@@ -63,6 +68,8 @@ export class Smoother {
   }
 
   push(f: Frame): SmootherState {
+    if (this.lastT !== null && f.t - this.lastT > STALE_MS) this.reset();
+    this.lastT = f.t;
     this.frames.push(f);
     if (this.frames.length > this.o.window) this.frames.shift();
     const { letter: now, conf } = this.vote();

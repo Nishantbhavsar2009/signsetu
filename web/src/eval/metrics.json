@@ -812,11 +812,21 @@
     ]
    ],
    "detect_rate": 0.9546,
+   "photos_attempted": 1300,
+   "end_to_end_micro_acc": 0.5492,
    "calibration": {
     "k_per_letter": 5,
     "repeats": 10,
-    "macro_acc_before": 0.5727,
-    "macro_acc_after": 0.7077
+    "n_sparse_letters": 5,
+    "unique_poses": 918,
+    "macro_acc_before": 0.5756,
+    "macro_acc_after": 0.6823,
+    "sparse": {
+     "taught_before": 0.5583,
+     "taught_after": 0.7358,
+     "other_before": 0.5782,
+     "other_after": 0.551
+    }
    }
   },
   "test": {
@@ -1583,11 +1593,21 @@
     ]
    ],
    "detect_rate": 0.6679,
+   "photos_attempted": 1560,
+   "end_to_end_micro_acc": 0.2731,
    "calibration": {
     "k_per_letter": 5,
     "repeats": 10,
-    "macro_acc_before": 0.4075,
-    "macro_acc_after": 0.5825
+    "n_sparse_letters": 5,
+    "unique_poses": 1038,
+    "macro_acc_before": 0.4066,
+    "macro_acc_after": 0.55,
+    "sparse": {
+     "taught_before": 0.3893,
+     "taught_after": 0.687,
+     "other_before": 0.4122,
+     "other_after": 0.2841
+    }
    }
   }
  },
@@ -1597,10 +1617,12 @@
    "priyavshah (CC0)"
   ],
   "extra_repeat": 5,
+  "evaluated_artifact": "web/public/model/isl_mlp.json (exported, rounded weights)",
+  "artifact_sha256": "b96d3842aea2dbf981c0a72f84f1561f0c168f2eacf730eac65bf36e1353d6d7",
   "test": {
    "source": "atharvadumbre/indian-sign-language-islrtc-referred (CC BY-NC-SA 4.0, evaluation only)",
    "n": 1042,
-   "macro_acc": 0.4406,
+   "macro_acc": 0.4398,
    "macro_top3": 0.6147,
    "per_letter": {
     "A": 0.9545,
@@ -1623,7 +1645,7 @@
     "R": 0.2885,
     "S": 0.5625,
     "T": 0.7727,
-    "U": 0.6444,
+    "U": 0.6222,
     "V": 1.0,
     "W": 0.0714,
     "X": 0.3182,
@@ -2207,12 +2229,12 @@
      0,
      0,
      0,
-     1,
+     2,
      0,
      0,
      0,
      0,
-     29,
+     28,
      0,
      1,
      1,
@@ -2361,11 +2383,21 @@
     ]
    ],
    "detect_rate": 0.6679,
+   "photos_attempted": 1560,
+   "end_to_end_micro_acc": 0.2917,
    "calibration": {
     "k_per_letter": 5,
     "repeats": 10,
-    "macro_acc_before": 0.441,
-    "macro_acc_after": 0.6436
+    "n_sparse_letters": 5,
+    "unique_poses": 1038,
+    "macro_acc_before": 0.4389,
+    "macro_acc_after": 0.611,
+    "sparse": {
+     "taught_before": 0.4229,
+     "taught_after": 0.6783,
+     "other_before": 0.4428,
+     "other_after": 0.3707
+    }
    }
   }
  },
@@ -2383,6 +2415,7 @@
    "Z"
   ],
   "rule": "top 10 letters by model A accuracy on the dev signer",
+  "scope": "photos where hands were detected; classifier restricted to the starter letters; guided acceptance and smoothing not included",
   "test_macro_acc_within_set": 0.6973,
   "test_n": 383,
   "test_per_letter_within_set": {

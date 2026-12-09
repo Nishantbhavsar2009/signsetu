@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { GUIDED_MIN_P, Recognizer, guidedPick, topK } from "./engine";
+import { GUIDED_MIN_P, Recognizer, guidedPick, restrictTo, topK } from "./engine";
 import type { Hand } from "./features";
 import { Mlp, type ModelJson } from "./model";
 import { hit, newGame, pick, skip, useHint, POINTS } from "./game";
@@ -53,7 +53,7 @@ describe("Recognizer", () => {
     const r0 = base.classify(hands)!;
     const n = model.letters.indexOf("N");
     // teach "N" with this exact pose: N should now win
-    const taught = new Recognizer(model, new Map([[n, [Float64Array.from(r0.z)]], [model.letters.indexOf("M"), [new Float64Array(154).fill(3)]]]));
+    const taught = new Recognizer(model, new Map([[n, [Float64Array.from(r0.z)]]])); // one letter only
     expect(taught.classify(hands)!.top[0].letter).toBe(n);
   });
 });
@@ -73,6 +73,12 @@ describe("guidedPick / topK", () => {
   it("doesn't accept a weak second guess", () => {
     const q = Float64Array.from({ length: 26 }, (_, i) => (i === 3 ? 0.85 : i === 7 ? GUIDED_MIN_P - 0.05 : 0));
     expect(guidedPick(q, 7).letter).toBe(3);
+  });
+  it("restrictTo keeps only the pool and renormalises", () => {
+    const r = restrictTo(p, [7, 12]);
+    expect(r[3]).toBe(0);
+    expect(r[7] + r[12]).toBeCloseTo(1, 9);
+    expect(guidedPick(r, null).letter).toBe(7);
   });
   it("without a target it's plain argmax", () => {
     expect(guidedPick(p, null)).toEqual({ letter: 3, p: 0.5 });

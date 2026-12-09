@@ -39,6 +39,7 @@ export const spellView: View = {
           <input id="name-in" type="text" autocomplete="off" maxlength="20" placeholder="e.g. RIYA" value="${esc(initial)}" />
           <button class="btn primary" type="submit">Practise it</button>
           <button class="btn" type="button" id="b-demo-name">Watch a demo</button>
+          <button class="btn" type="button" id="b-free" hidden>Back to free spelling</button>
         </form>
         <div id="guided" hidden>
           <ol class="target" id="target" aria-label="Letters to sign"></ol>
@@ -47,7 +48,7 @@ export const spellView: View = {
             <figure><canvas id="ref-next" width="160" height="160" role="img" aria-label="Reference hand shape"></canvas><figcaption id="ref-next-cap">Next letter</figcaption></figure>
             <figure><canvas id="ref-you" width="160" height="160" role="img" aria-label="Your hand shape"></canvas><figcaption>Your hands now</figcaption></figure>
           </div>
-          <p class="small muted">Practice mode knows which letter you're aiming for. It accepts that letter when it's the model's first guess, or a close second guess. Reference shapes are drawn from real landmark recordings in the training data, as seen in a mirror.</p>
+          <p class="small muted">While you practise a word, only correct letters are added. Delete steps back one letter. Practice mode knows which letter you're aiming for. It accepts that letter when it's the model's first guess, or a close second guess. Reference shapes are drawn from real landmark recordings in the training data, as seen in a mirror.</p>
         </div>
       </section>`;
 
@@ -61,7 +62,11 @@ export const spellView: View = {
     const refNext = q<HTMLCanvasElement>(el, "#ref-next"), refYou = q<HTMLCanvasElement>(el, "#ref-you");
     const refCap = q(el, "#ref-next-cap");
 
-    const renderWord = () => { wordEl.innerHTML = `${esc(word)}<span class="caret"></span>`; };
+    const guidedOn = () => target.length > 0;
+    const renderWord = () => {
+      if (guidedOn()) word = target.slice(0, pos);
+      wordEl.innerHTML = `${esc(word)}<span class="caret"></span>`;
+    };
     const renderTarget = () => {
       targetEl.innerHTML = [...target].map((c, i) =>
         `<li class="${i < pos ? "done" : i === pos ? "next" : ""}" aria-label="${c}${i < pos ? ", done" : i === pos ? ", next" : ""}">${c}</li>`).join("");
@@ -72,27 +77,50 @@ export const spellView: View = {
         drawRef(refNext, ctx.poses, c);
       }
     };
+    const freeBtn = q<HTMLButtonElement>(el, "#b-free");
+    const nameIn = q<HTMLInputElement>(el, "#name-in");
     const startGuided = (w: string) => {
       target = lettersOnly(w).slice(0, 20);
       pos = 0;
       smoother.reset();
       guided.hidden = target.length === 0;
+      freeBtn.hidden = target.length === 0;
+      word = "";
+      renderWord();
       if (!target) return;
       gStatus.textContent = ctx.source() ? `Sign ${target[0]}.` : "Start the camera (or watch a demo) to begin.";
       gStatus.className = "small";
       renderTarget();
     };
 
-    q(el, "#b-space").onclick = () => { word += " "; renderWord(); smoother.forgetLast(); };
-    q(el, "#b-del").onclick = () => { word = word.slice(0, -1); renderWord(); smoother.forgetLast(); };
-    q(el, "#b-clear").onclick = () => { word = ""; renderWord(); smoother.forgetLast(); };
-    q(el, "#b-say").onclick = () => {
-      if (!("speechSynthesis" in window) || !word.trim()) return;
+    const afterGuidedEdit = () => {
+      if (!guidedOn()) return;
+      renderTarget();
+      gStatus.textContent = `Sign ${target[pos]}.`;
+      gStatus.className = "small";
+    };
+    q(el, "#b-space").onclick = () => { if (guidedOn()) return; word += " "; renderWord(); smoother.forgetLast(); };
+    q(el, "#b-del").onclick = () => {
+      if (guidedOn()) { pos = Math.max(0, pos - 1); afterGuidedEdit(); } else word = word.slice(0, -1);
+      renderWord(); smoother.forgetLast();
+    };
+    q(el, "#b-clear").onclick = () => {
+      if (guidedOn()) { pos = 0; afterGuidedEdit(); } else word = "";
+      renderWord(); smoother.forgetLast();
+    };
+    freeBtn.onclick = () => { startGuided(""); nameIn.focus(); };
+    // Read aloud only with a voice that runs on this device (some browser voices are cloud services).
+    const sayBtn = q<HTMLButtonElement>(el, "#b-say");
+    const localVoice = () => ("speechSynthesis" in window
+      ? speechSynthesis.getVoices().find((v) => v.localService && v.lang.toLowerCase().startsWith("en")) ?? null : null);
+    sayBtn.onclick = () => {
+      const v = localVoice();
+      if (!v) { ctx.announce("No on-device voice is available in this browser, so Read aloud is off."); sayBtn.disabled = true; sayBtn.title = "No on-device voice available"; return; }
+      if (!word.trim()) return;
       const u = new SpeechSynthesisUtterance(word.trim().toLowerCase());
-      u.lang = "en-IN";
+      u.voice = v; u.lang = v.lang;
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     };
-    const nameIn = q<HTMLInputElement>(el, "#name-in");
     q<HTMLFormElement>(el, "#name-form").onsubmit = (e) => { e.preventDefault(); startGuided(nameIn.value); };
     q(el, "#b-demo-name").onclick = () => {
       const w = lettersOnly(nameIn.value) || "NAMASTE";
@@ -125,10 +153,11 @@ export const spellView: View = {
 
         if (st.committed !== null) {
           const c = L[st.committed];
-          word += c; renderWord();
-          if (target && pos < target.length) {
+          if (!guidedOn()) { word += c; renderWord(); }
+          if (guidedOn() && pos < target.length) {
             if (c === target[pos]) {
               pos++;
+              renderWord();
               renderTarget();
               if (pos === target.length) {
                 gStatus.textContent = `Done! You spelled ${target}. Type another word to keep going.`;

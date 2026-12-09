@@ -1,0 +1,26 @@
+SignSetu: data and model attribution
+
+model/isl_mlp.json (trained model weights), model/ref_poses.json (reference hand shapes)
+and the test fixtures in the source repository are adapted from:
+
+  "Indian Sign Language Hand Landmarks Dataset" by eraakash, Kaggle
+  https://www.kaggle.com/datasets/eraakash/indian-sign-language-hand-landmarks-dataset
+  Licence: CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes made: landmark rows were normalised into features and used to train a
+neural-network classifier (the weights file). Reference poses are single landmark
+rows selected from the dataset and rounded. These adapted materials are released
+under CC BY-SA 4.0.
+
+The model was also trained on hand landmarks that we extracted from:
+  "Indian Sign Language Alphabet Dataset A-Z" by priyavshah, Kaggle (CC0 1.0)
+  https://www.kaggle.com/datasets/priyavshah/indian-sign-language-alphabet-dataset-az
+
+Evaluation only (never trained on; no photos or landmarks redistributed):
+  "Indian Sign Language (ISLRTC referred)" by atharvadumbre, Kaggle (CC BY-NC-SA 4.0)
+  https://www.kaggle.com/datasets/atharvadumbre/indian-sign-language-islrtc-referred
+
+MediaPipe Tasks Vision runtime (mediapipe/wasm/*) and model/hand_landmarker.task:
+  (c) Google LLC, Apache License 2.0. See mediapipe-LICENSE.txt and mediapipe-NOTICE.txt.
+
+SignSetu source code: MIT licence.

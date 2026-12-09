@@ -1,5 +1,5 @@
 import { drawRef, q, type View } from "../app";
-import { guidedPick } from "../engine";
+import { guidedPick, restrictTo } from "../engine";
 import { hit, newGame, skip, useHint, type GameState } from "../game";
 import { ringSvg, setRing } from "../skeleton";
 import { Smoother } from "../smoother";
@@ -28,7 +28,7 @@ export const practiceView: View = {
             <button class="btn primary" id="b-start" type="button">Start</button>
           </div>
           <p class="small muted" id="best"></p>
-          <p class="small muted">The starter set holds the letters this model recognised most reliably on a signer it never trained on (picked using our development data). Your own hands may differ. "Teach it your hands" helps.</p>
+          <p class="small muted">The starter set holds the 10 letters the model recognised best on our development data, a different signer from the training set. In a starter round the model only chooses among those 10 letters. Your own hands may differ, and "Teach it your hands" helps. See <a href="#/accuracy">how accurate this is</a>.</p>
         </div>
         <div id="play" hidden>
           <div class="game-top">
@@ -60,6 +60,7 @@ export const practiceView: View = {
     bestEl.textContent = best() ? `Your best timed score: ${best()}` : "";
 
     let g: GameState | null = null;
+    let poolIdx: number[] = [];
     let phase: "setup" | "count" | "play" | "over" = "setup";
     let endAt = 0, timed = true;
     let timers: number[] = [];
@@ -96,10 +97,11 @@ export const practiceView: View = {
     };
 
     q(el, "#b-start").onclick = () => {
-      if (!ctx.source()) { ctx.announce("Start the camera first."); over.hidden = false; over.innerHTML = `<p class="feedback">Start the camera first (button beside the video).</p>`; return; }
+      if (ctx.source() !== "camera") { ctx.announce("Start the camera first."); over.hidden = false; over.innerHTML = `<p class="feedback">Start the camera first (button beside the video). The game needs your own hands, not the demo.</p>`; return; }
       const poolKind = (el.querySelector<HTMLInputElement>('input[name="pool"]:checked')?.value) ?? "starter";
       timed = !q<HTMLInputElement>(el, "#untimed").checked;
       g = newGame(poolKind === "all" ? L.slice() : STARTER_LETTERS.slice());
+      poolIdx = g.pool.map((c) => L.indexOf(c));
       setup.hidden = true; over.hidden = true; play.hidden = false;
       round.hidden = true; countEl.hidden = false;
       phase = "count";
@@ -121,7 +123,9 @@ export const practiceView: View = {
       onFrame(r, t) {
         if (phase !== "play" || !g) return;
         const target = L.indexOf(g.current);
-        const pick = r ? guidedPick(r.probs, target) : null;
+        if (ctx.source() !== "camera") return;
+        // like the published starter-set metric: the classifier only chooses among this round's letters
+        const pick = r ? guidedPick(restrictTo(r.probs, poolIdx), target) : null;
         const st = smoother.push({ t, letter: pick ? pick.letter : null, conf: pick ? pick.p : 0 });
         seen.textContent = st.steady !== null ? L[st.steady] : "";
         setRing(ringBox, st.steady === target ? st.progress : 0, st.steadyConf);

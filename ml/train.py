@@ -11,6 +11,7 @@ Writes:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -138,41 +139,80 @@ def export_mlp(scaler, mlp, path: Path):
     }, separators=(",", ":")))
 
 
-CAL_ALPHA, CAL_TAU = 0.7, 0.1  # must equal web/src/calibration.ts; tuned on the dev signer only (ml/tune_calibration.py)
+CAL_ALPHA, CAL_TAU = 0.85, 0.2  # must equal web/src/calibration.ts; tuned on the dev signer only (ml/tune_calibration.py)
 
 
-def calibrate_probs(p, z, samples):
+def calibrate_probs(p, z, samples, alpha=None, tau=None):
     """Mirror of web/src/calibration.ts calibrate()."""
+    alpha = CAL_ALPHA if alpha is None else alpha
+    tau = CAL_TAU if tau is None else tau
     if not samples:
         return p
-    out = p.copy()
-    mass = sum(p[l] for l in samples)
-    w = {l: np.exp(-min(np.sqrt(np.mean((z - v) ** 2)) for v in s) / CAL_TAU) for l, s in samples.items()}
-    wsum = sum(w.values())
-    for l in samples:
-        out[l] = (1 - CAL_ALPHA) * p[l] + CAL_ALPHA * (w[l] / wsum if wsum > 0 else 0) * mass
+    sim = {l: np.exp(-min(np.sqrt(np.mean((z - v) ** 2)) for v in s) / tau) for l, s in samples.items()}
+    S = sum(sim.values())
+    norm = S if S > 1 else 1.0
+    out = (1 - alpha * S / norm) * p
+    for l, e in sim.items():
+        out[l] += alpha * e / norm
     return out
 
 
-def calibration_eval(prob, Z, yc, k=5, reps=10, rng=np.random.default_rng(11)):
-    """Simulate a new signer teaching k samples of EVERY letter, test on their other images."""
-    before, after = [], []
+def pose_groups(Z):
+    """Identical poses (some photo sets contain duplicates) share a group id, so a
+    duplicate can never be both a taught sample and a scored test item."""
+    _, g = np.unique(np.round(Z, 5), axis=0, return_inverse=True)
+    return g.ravel()
+
+
+def calibration_eval(prob, Z, yc, k=5, reps=10, n_sparse=5, rng=None, alpha=None, tau=None):
+    """Simulate a new signer using "Teach it your hands" on held-out photos.
+    all:    k samples of EVERY letter taught (26*k samples); score every other photo.
+    sparse: k samples of n_sparse random letters only (the advertised "teach the letters
+            you find hard" flow); report accuracy on the taught letters and on the rest.
+    Splits are by pose group (see pose_groups)."""
+    rng = np.random.default_rng(11) if rng is None else rng
+    g = pose_groups(Z)
+    res = {"all_before": [], "all_after": [], "sp_taught_before": [], "sp_taught_after": [],
+           "sp_other_before": [], "sp_other_after": []}
+    letters = np.unique(yc)
     for _ in range(reps):
-        cal_idx, test_idx = [], []
-        for c in np.unique(yc):
-            ids = rng.permutation(np.where(yc == c)[0])
-            if len(ids) <= k:
-                continue
-            cal_idx += list(ids[:k]); test_idx += list(ids[k:])
-        samples = {}
-        for i in cal_idx:
-            samples.setdefault(int(yc[i]), []).append(Z[i])
-        test_idx = np.array(test_idx)
-        pb = prob[test_idx].argmax(1)
-        pa = np.array([calibrate_probs(prob[i], Z[i], samples).argmax() for i in test_idx])
-        before.append(macro_acc(yc[test_idx], pb)); after.append(macro_acc(yc[test_idx], pa))
-    return {"k_per_letter": k, "repeats": reps, "macro_acc_before": round(float(np.mean(before)), 4),
-            "macro_acc_after": round(float(np.mean(after)), 4)}
+        cal_groups = {}
+        for c in letters:
+            gs = rng.permutation(np.unique(g[yc == c]))
+            cal_groups[int(c)] = gs[:k] if len(gs) > k else gs[:0]
+        def run(taught):
+            samples, cal_set = {}, set()
+            for c in taught:
+                for gid in cal_groups[c]:
+                    i = int(np.where(g == gid)[0][0]); samples.setdefault(c, []).append(Z[i]); cal_set.add(gid)
+            test = np.array([i for i in range(len(yc)) if g[i] not in cal_set])
+            pb = prob[test].argmax(1)
+            pa = np.array([calibrate_probs(prob[i], Z[i], samples, alpha, tau).argmax() for i in test])
+            return yc[test], pb, pa
+        y_, pb, pa = run([int(c) for c in letters if len(cal_groups[int(c)])])
+        res["all_before"].append(macro_acc(y_, pb)); res["all_after"].append(macro_acc(y_, pa))
+        taught = [int(c) for c in rng.choice(letters, n_sparse, replace=False)]
+        y_, pb, pa = run(taught)
+        m = np.isin(y_, taught)
+        res["sp_taught_before"].append(macro_acc(y_[m], pb[m])); res["sp_taught_after"].append(macro_acc(y_[m], pa[m]))
+        res["sp_other_before"].append(macro_acc(y_[~m], pb[~m])); res["sp_other_after"].append(macro_acc(y_[~m], pa[~m]))
+    r = {kk: round(float(np.mean(v)), 4) for kk, v in res.items()}
+    return {"k_per_letter": k, "repeats": reps, "n_sparse_letters": n_sparse, "unique_poses": int(g.max() + 1),
+            "macro_acc_before": r["all_before"], "macro_acc_after": r["all_after"],
+            "sparse": {"taught_before": r["sp_taught_before"], "taught_after": r["sp_taught_after"],
+                       "other_before": r["sp_other_before"], "other_after": r["sp_other_after"]}}
+
+
+def json_predict_proba(path: Path, X):
+    """Forward pass of the EXPORTED model file (rounded weights), i.e. exactly what the browser serves."""
+    m = json.loads(path.read_text())
+    h = (X - np.array(m["mean"])) / np.array(m["scale"])
+    for i, L in enumerate(m["layers"]):
+        h = h @ np.array(L["W"]).T + np.array(L["b"])
+        if i < len(m["layers"]) - 1:
+            h = np.maximum(h, 0)
+    h = np.exp(h - h.max(1, keepdims=True))
+    return h / h.sum(1, keepdims=True)
 
 
 def export_reference_poses(samples, y, path: Path):
@@ -235,30 +275,44 @@ def main():
         s_ = StandardScaler().fit(X)
         return s_, make_mlp().fit(s_.transform(X), labels[src])
 
-    def evaluate(scaler, model, path, name):
+    def evaluate(predict, path, name):
+        """predict(X_raw) -> (probs, standardised X)."""
         d = np.load(path, allow_pickle=True)
         hs, yc = load_npz_hands(d)
         Xc = np.array([features(order_hands(h)) for h in hs])
-        prob = model.predict_proba(scaler.transform(Xc)); pc = prob.argmax(1)
+        prob, Zc = predict(Xc); pc = prob.argmax(1)
         top3 = np.argsort(-prob, 1)[:, :3]
+        attempted = int(round(len(yc) / float(d["detect_rate"])))
         r = {"source": str(d["source"]), "n": int(len(yc)),
              "macro_acc": round(macro_acc(yc, pc), 4),
              "macro_top3": round(float(np.mean([np.mean((top3[yc == c] == c).any(1)) for c in np.unique(yc)])), 4),
              "per_letter": per_letter(yc, pc),
              "confusion": confusion_matrix(yc, pc, labels=range(26)).tolist(),
              "detect_rate": round(float(d["detect_rate"]), 4),
-             "calibration": calibration_eval(prob, scaler.transform(Xc), yc)}
-        print(name, "acc", r["macro_acc"], "top3", r["macro_top3"], "cal", r["calibration"])
+             "photos_attempted": attempted,
+             "end_to_end_micro_acc": round(float((pc == yc).sum()) / attempted, 4),
+             "calibration": calibration_eval(prob, Zc, yc)}
+        print(name, "acc", r["macro_acc"], "top3", r["macro_top3"], "e2e", r["end_to_end_micro_acc"], "cal", r["calibration"])
         return r
+
+    def sk_predict(scaler, model):
+        return lambda X: (model.predict_proba(scaler.transform(X)), scaler.transform(X))
+
+    model_path = ROOT / "web/public/model/isl_mlp.json"
+
+    def json_predict(X):
+        mj = json.loads(model_path.read_text())
+        return json_predict_proba(model_path, X), (X - np.array(mj["mean"])) / np.array(mj["scale"])
 
     scA, mA = fit(samples, y, np.arange(len(y)))
     metrics["model_A_eraakash_only"] = {}
     if a.dev and Path(a.dev).exists():
-        metrics["model_A_eraakash_only"]["dev_priyavshah"] = evaluate(scA, mA, a.dev, "A on dev")
+        metrics["model_A_eraakash_only"]["dev_priyavshah"] = evaluate(sk_predict(scA, mA), a.dev, "A on dev")
     if a.test and Path(a.test).exists():
-        metrics["model_A_eraakash_only"]["test"] = evaluate(scA, mA, a.test, "A on test")
+        metrics["model_A_eraakash_only"]["test"] = evaluate(sk_predict(scA, mA), a.test, "A on test")
 
     sc, mlp = scA, mA
+    metrics["model_B_shipped"] = {"train_sources": ["eraakash (CC BY-SA 4.0)"]}
     if a.dev and Path(a.dev).exists():
         ehs, ey = load_npz_hands(np.load(a.dev, allow_pickle=True))
         # weight the small second signer up so it isn't drowned out (50k vs ~1.2k rows)
@@ -267,24 +321,28 @@ def main():
         allY = np.concatenate([y, np.repeat(ey, rep)])
         sc, mlp = fit(allS, allY, np.arange(len(allY)))
         metrics["model_B_shipped"] = {"train_sources": ["eraakash (CC BY-SA 4.0)", "priyavshah (CC0)"], "extra_repeat": int(rep)}
-        if a.test and Path(a.test).exists():
-            metrics["model_B_shipped"]["test"] = evaluate(sc, mlp, a.test, "B on test")
+    export_mlp(sc, mlp, model_path)
+    metrics["model_B_shipped"]["evaluated_artifact"] = "web/public/model/isl_mlp.json (exported, rounded weights)"
+    metrics["model_B_shipped"]["artifact_sha256"] = hashlib.sha256(model_path.read_bytes()).hexdigest()
+    if a.test and Path(a.test).exists():
+        metrics["model_B_shipped"]["test"] = evaluate(json_predict, a.test, "B on test")
+
     # 4. Starter set: the STARTER_N letters model A got most right on the DEV signer.
-    #    Chosen without looking at the test signer; then scored on the test signer with
-    #    the shipped model, restricted to those letters (as the practice game uses them).
+    #    Chosen without looking at the test signer; scored on the test signer with the
+    #    exported model choosing among those letters only (the practice game does the same).
     devpl = metrics["model_A_eraakash_only"].get("dev_priyavshah", {}).get("per_letter")
     if devpl and a.test and Path(a.test).exists():
         starter = sorted(devpl, key=lambda k: -devpl[k])[:STARTER_N]
         sidx = sorted(LETTERS.index(c) for c in starter)
         hs, yc = load_npz_hands(np.load(a.test, allow_pickle=True))
         keep = np.isin(yc, sidx)
-        prob = mlp.predict_proba(sc.transform(np.array([features(order_hands(h)) for h, k in zip(hs, keep) if k])))
+        prob, _ = json_predict(np.array([features(order_hands(h)) for h, k in zip(hs, keep) if k]))
         pr = np.array(sidx)[prob[:, sidx].argmax(1)]
         metrics["starter"] = {"letters": [LETTERS[i] for i in sidx], "rule": f"top {STARTER_N} letters by model A accuracy on the dev signer",
+                              "scope": "photos where hands were detected; classifier restricted to the starter letters; guided acceptance and smoothing not included",
                               "test_macro_acc_within_set": round(macro_acc(yc[keep], pr), 4), "test_n": int(keep.sum()),
                               "test_per_letter_within_set": per_letter(yc[keep], pr)}
-        print("starter", metrics["starter"]["letters"], metrics["starter"]["test_macro_acc_within_set"])
-    export_mlp(sc, mlp, ROOT / "web/public/model/isl_mlp.json")
+        print("starter", metrics["starter"]["letters"], metrics["starter"]["test_macro_acc_within_set"], metrics["starter"]["test_per_letter_within_set"])
     export_reference_poses(samples, y, ROOT / "web/public/model/ref_poses.json")
     print("exported model", f"{time.time()-t0:.0f}s")
 

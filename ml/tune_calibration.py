@@ -1,5 +1,6 @@
 """Tune the calibration blend (alpha, tau) on the DEV signer only (priyavshah),
-using an eraakash-only model, with the same simulation as train.calibration_eval.
+using an eraakash-only model and the same simulation as train.calibration_eval
+(both the "teach every letter" and "teach 5 letters" scenarios).
 The atharva test set is not loaded here.
 
 Usage: python ml/tune_calibration.py --csv PATH
@@ -18,18 +19,19 @@ def main():
     a = ap.parse_args()
     samples, y = T.load_hands(a.csv)
     idx = np.arange(0, len(y), a.sub)
-    X, src = T.featurise(samples, idx, n_aug=T_AUG)
+    X, src = T.featurise(samples, idx, n_aug=2)
     sc = StandardScaler().fit(X); m = T.make_mlp().fit(sc.transform(X), y[src])
     dh, dy = T.load_npz_hands(np.load(T.ROOT / "ml/cache/priyavshah.npz", allow_pickle=True))
     Z = sc.transform(np.array([features(order_hands(h)) for h in dh])); prob = m.predict_proba(Z)
-    print("dev before", round(T.macro_acc(dy, prob.argmax(1)), 4))
+    print("dev before", round(T.macro_acc(dy, prob.argmax(1)), 4), "unique poses", int(T.pose_groups(Z).max() + 1), "of", len(dy))
     for alpha in (0.5, 0.7, 0.85, 1.0):
-        for tau in (0.03, 0.06, 0.1, 0.2, 0.35):
-            T.CAL_ALPHA, T.CAL_TAU = alpha, tau
-            r = T.calibration_eval(prob, Z, dy, rng=np.random.default_rng(11))
-            print(f"alpha {alpha} tau {tau}: before {r['macro_acc_before']} after {r['macro_acc_after']}", flush=True)
+        for tau in (0.05, 0.1, 0.2, 0.3, 0.5):
+            r = T.calibration_eval(prob, Z, dy, reps=5, rng=np.random.default_rng(11), alpha=alpha, tau=tau)
+            sp = r["sparse"]
+            score = (r["macro_acc_after"] + sp["taught_after"]) / 2
+            print(f"alpha {alpha} tau {tau}: all {r['macro_acc_before']}->{r['macro_acc_after']} | taught {sp['taught_before']}->{sp['taught_after']} "
+                  f"| others {sp['other_before']}->{sp['other_after']} | score {score:.4f}", flush=True)
 
 
-T_AUG = 2
 if __name__ == "__main__":
     main()

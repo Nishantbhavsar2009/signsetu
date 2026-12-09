@@ -2,6 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- connect-src 'self' blocks MediaPipe's built-in usage-metrics upload (odml.pa.googleapis.com), so nothing leaves the device -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>SignSetu: learn ISL fingerspelling with your webcam</title>
     <meta name="description" content="Practise Indian Sign Language (ISL) fingerspelling with live, on-device feedback. Spell your name, play a practice game, and teach it your own hands. Nothing is uploaded." />
@@ -43,7 +45,7 @@
             </div>
             <div class="progress" id="load-progress" hidden>
               <div class="bar"><span></span></div>
-              <p class="small" id="load-text">Loading hand tracker (about 15 MB, cached after the first visit)…</p>
+              <p class="small" id="load-text">Loading hand tracker (about 23 MB, cached after the first visit)…</p>
             </div>
           </div>
           <p class="badge" id="source-badge" hidden></p>
